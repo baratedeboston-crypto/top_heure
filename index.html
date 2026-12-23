@@ -289,6 +289,9 @@
       display: flex;
     }
   </style>
+  <!-- Firebase Compat SDKs (App + Cloud Firestore) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 </head>
 <body class="min-h-screen pb-24">
 
@@ -840,6 +843,131 @@
         folder: 'topheure/posters'
       };
 
+      // Firebase Cloud Firestore Configuration (Top Heure)
+      const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyAGxfE-UcGEPv6lerJ75hRL74SdmWZUhD0",
+        authDomain: "top-heure.firebaseapp.com",
+        projectId: "top-heure",
+        storageBucket: "top-heure.firebasestorage.app",
+        messagingSenderId: "511857574776",
+        appId: "1:511857574776:web:d4fd7b77bfd90d48ad3e8d",
+        measurementId: "G-GFZW2ZS5TH"
+      };
+
+      let db = null;
+      try {
+        if (window.firebase && !window.firebase.apps.length) {
+          window.firebase.initializeApp(FIREBASE_CONFIG);
+        }
+        if (window.firebase && window.firebase.firestore) {
+          db = window.firebase.firestore();
+        }
+      } catch (fbErr) {
+        console.warn('Firebase init error:', fbErr);
+      }
+
+      async function cloudSaveEvent(ev) {
+        if (!db) return;
+        try {
+          await db.collection('events').doc(ev.id).set(ev, { merge: true });
+        } catch (err) {
+          console.warn('Firestore saveEvent error:', err);
+        }
+      }
+
+      async function cloudSaveTicket(ticket) {
+        if (!db) return;
+        try {
+          await db.collection('tickets').doc(ticket.code).set(ticket, { merge: true });
+        } catch (err) {
+          console.warn('Firestore saveTicket error:', err);
+        }
+      }
+
+      async function cloudUpdateTicket(code, patch) {
+        if (!db) return;
+        try {
+          await db.collection('tickets').doc(code).set(patch, { merge: true });
+        } catch (err) {
+          console.warn('Firestore updateTicket error:', err);
+        }
+      }
+
+      async function cloudSavePromoLog(entry) {
+        if (!db) return;
+        try {
+          await db.collection('promoLogs').add(entry);
+        } catch (err) {
+          console.warn('Firestore savePromoLog error:', err);
+        }
+      }
+
+      async function cloudSaveUsedRef(refKey) {
+        if (!db) return;
+        try {
+          const safeId = refKey.replace(/[^a-zA-Z0-9_-]/g, '_');
+          await db.collection('usedRefs').doc(safeId).set({ key: refKey, at: new Date().toISOString() });
+        } catch (err) {
+          console.warn('Firestore saveUsedRef error:', err);
+        }
+      }
+
+      function startFirestoreListeners() {
+        if (!db) return;
+        try {
+          db.collection('events').onSnapshot((snap) => {
+            const list = [];
+            snap.forEach((doc) => {
+              const d = doc.data();
+              if (d && d.id) list.push(d);
+            });
+            list.sort((a, b) => String(b.id).localeCompare(String(a.id)));
+            state.events = list;
+            eventsDirty = true;
+            saveState();
+            syncBookingSelect();
+            if (activeTabName === 'discover') renderEvents();
+            if (activeTabName === 'organizer') renderOrganizerDashboard();
+            if (ownerAuthenticated && activeTabName === 'owner') renderOwnerPortal();
+          }, (err) => console.warn('Firestore events listener:', err));
+
+          db.collection('tickets').onSnapshot((snap) => {
+            const list = [];
+            snap.forEach((doc) => {
+              const d = doc.data();
+              if (d && d.code) list.push(d);
+            });
+            list.sort((a, b) => String(b.code).localeCompare(String(a.code)));
+            state.tickets = list;
+            ticketsDirty = true;
+            saveState();
+            if (activeTabName === 'tickets') renderTickets(true);
+            if (activeTabName === 'organizer') renderOrganizerDashboard();
+            if (ownerAuthenticated && activeTabName === 'owner') renderOwnerPortal();
+          }, (err) => console.warn('Firestore tickets listener:', err));
+
+          db.collection('usedRefs').onSnapshot((snap) => {
+            const refs = [];
+            snap.forEach((doc) => {
+              const d = doc.data();
+              if (d && d.key) refs.push(d.key);
+            });
+            state.usedRefs = Array.from(new Set([...state.usedRefs, ...refs]));
+            saveState();
+          }, (err) => console.warn('Firestore usedRefs listener:', err));
+
+          db.collection('promoLogs').onSnapshot((snap) => {
+            const logs = [];
+            snap.forEach((doc) => logs.push(doc.data()));
+            state.promoLogs = logs;
+            saveState();
+            if (ownerAuthenticated && activeTabName === 'owner') renderOwnerPortal();
+          }, (err) => console.warn('Firestore promoLogs listener:', err));
+        } catch (err) {
+          console.warn('Firestore listeners error:', err);
+        }
+      }
+
       async function uploadTopHeurePoster(file) {
         if (!file) throw new Error('Affiche obligatoire manquante.');
         const safeBase = (file.name || 'affiche')
@@ -1344,6 +1472,7 @@
         t.validatedAt = new Date().toISOString();
         ticketsDirty = true;
         saveState();
+        cloudUpdateTicket(t.code, { validated: true, validatedAt: t.validatedAt });
         renderOrganizerDashboard();
         renderTickets(true);
         showToast(`Billet ${code} validé.`);
@@ -1432,6 +1561,7 @@
         ticket.checkedInAt = new Date().toISOString();
         ticketsDirty = true;
         saveState();
+        cloudUpdateTicket(ticket.code, { validated: true, checkedInAt: ticket.checkedInAt });
         renderOrganizerDashboard();
         renderTickets(true);
         playDoorBeep(true);
@@ -1718,7 +1848,10 @@
               return;
             }
             state.usedRefs.push(promoKey);
-            state.promoLogs.push({ ref: promoRef, phone: PROMO_PHONE, at: new Date().toISOString() });
+            const promoEntry = { ref: promoRef, phone: PROMO_PHONE, at: new Date().toISOString() };
+            state.promoLogs.push(promoEntry);
+            cloudSaveUsedRef(promoKey);
+            cloudSavePromoLog(promoEntry);
           }
 
           const salt = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -1750,6 +1883,7 @@
           state.events.unshift(ev);
           eventsDirty = true;
           saveState();
+          cloudSaveEvent(ev);
           e.target.reset();
           posterDataUrl = '';
           posterFile = null;
@@ -1776,6 +1910,7 @@
             return;
           }
           state.usedRefs.push(refKey);
+          cloudSaveUsedRef(refKey);
 
           const tier = document.querySelector('input[name="tier"]:checked')?.value || 'Standard';
           const qty = Math.max(1, Math.min(20, parseInt(document.getElementById('buyer-qty').value || '1', 10)));
@@ -1808,6 +1943,7 @@
           state.tickets.unshift(ticket);
           ticketsDirty = true;
           saveState();
+          cloudSaveTicket(ticket);
           e.target.reset();
           syncBooking();
 
@@ -1965,6 +2101,7 @@
         renderTickets();
         renderOrganizerDashboard();
         syncCountdownLoop();
+        startFirestoreListeners();
       }
 
       if (document.readyState === 'loading') {

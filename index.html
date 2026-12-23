@@ -358,6 +358,11 @@
           QR
         </button>
 
+        <button id="btn-open-policy" type="button" title="Conditions & Avantages"
+          class="rounded-full border border-slate-300 bg-white text-slate-800 px-2.5 py-1.5 text-xs font-bold active:scale-95">
+          CGU & Avantages
+        </button>
+
         <!-- Discrete 28x28 lock button for PIN 1970 Owner Portal -->
         <button id="btn-header-owner" type="button" title="Propriétaire" aria-label="Entrer en mode propriétaire"
           class="w-7 h-7 rounded-full border border-slate-300 bg-slate-100 text-slate-700 flex items-center justify-center text-xs active:scale-95">
@@ -678,6 +683,29 @@
           <input id="pub-url" type="url" placeholder="Lien de la page (facultatif)"
             class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm" />
 
+          <!-- Event biography & seat biographies -->
+          <div class="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div class="micro-label text-[#009E60]">Biographie de l'événement & des places</div>
+            <textarea id="pub-bio" rows="3" required placeholder="Biographie / présentation complète de l'événement (programme, artistes, ambiance) *"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"></textarea>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input id="pub-bio-std" type="text" required placeholder="Description place Standard *"
+                class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs" />
+              <input id="pub-bio-vip" type="text" required placeholder="Description place VIP *"
+                class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs" />
+              <input id="pub-bio-vvip" type="text" required placeholder="Description place VVIP *"
+                class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs" />
+            </div>
+            <div class="grid grid-cols-3 gap-2 pt-1">
+              <input id="pub-seats-std" type="number" min="0" required placeholder="Places Standard *"
+                class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono-num" />
+              <input id="pub-seats-vip" type="number" min="0" required placeholder="Places VIP *"
+                class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono-num" />
+              <input id="pub-seats-vvip" type="number" min="0" required placeholder="Places VVIP *"
+                class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono-num" />
+            </div>
+          </div>
+
           <!-- Mandatory 3 Tiers Pricing -->
           <div class="grid grid-cols-3 gap-2">
             <input id="pub-price-std" type="number" min="0" required placeholder="Standard *"
@@ -823,6 +851,39 @@
       <button type="button" data-tab="organizer" class="nav-btn py-2.5 text-[11px] font-bold text-slate-600">Organisateur</button>
     </div>
   </nav>
+
+  <!-- Politique, Conditions & Avantages Modal -->
+  <div id="policy-modal" class="fixed inset-0 z-[86] hidden bg-slate-950/75 items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Conditions et avantages Top Heure">
+    <div class="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl bg-white p-4 sm:p-5 border border-slate-200 shadow-2xl space-y-3 text-xs text-slate-700">
+      <div class="flex items-start justify-between gap-2 border-b border-slate-200 pb-2.5">
+        <div>
+          <span class="px-2 py-0.5 rounded-full bg-[#009E60] text-white micro-label">Top Heure</span>
+          <h3 class="font-editorial font-bold text-lg text-slate-900 mt-1">Politique, Conditions & Avantages</h3>
+        </div>
+        <button id="btn-close-policy" type="button" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-900 font-bold">Fermer</button>
+      </div>
+      <div class="space-y-2">
+        <div class="font-bold text-slate-900">1. Conditions d'utilisation</div>
+        <p>Chaque événement publié doit comporter une affiche valide, une biographie complète, la description de chaque catégorie (Standard, VIP, VVIP) et le nombre exact de places disponibles.</p>
+        <p>Les références de paiement (Libertis, Airtel Money ou carte) sont vérifiées anti-doublon ; toute réutilisation frauduleuse bloque la validation.</p>
+      </div>
+      <div class="space-y-2 rounded-xl bg-emerald-50 border border-emerald-200 p-3">
+        <div class="font-bold text-[#007a4a]">2. Avantages Organisateurs</div>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><strong>88 %</strong> des ventes validées reviennent à l'organisateur (commission plateforme de <strong>12 %</strong>).</li>
+          <li>Gestion claire du stock restant par catégorie (Standard, VIP, VVIP) et suppression des événements passés.</li>
+          <li>Contrôle d'accès par QR Code caméra avec marquage anti-double entrée.</li>
+        </ul>
+      </div>
+      <div class="space-y-2 rounded-xl bg-blue-50 border border-blue-200 p-3">
+        <div class="font-bold text-[#3A75C4]">3. Avantages Public & Acheteurs</div>
+        <ul class="list-disc pl-4 space-y-1">
+          <li>Transparence avant paiement : biographie de l'événement, détail de chaque place et conversion multi-devises (XAF, EUR, USD, etc.).</li>
+          <li>Lien de partage direct vers l'événement précis et billet QR Code téléchargeable en PNG.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
 
   <!-- Owner PIN 1970 Modal -->
   <div id="owner-modal" role="dialog" aria-modal="true" aria-label="Code PIN Propriétaire">
@@ -1334,6 +1395,27 @@
         }).join('');
       }
 
+      function getSeatBios(ev) {
+        const sb = ev.seatBios || {};
+        return {
+          Standard: sb.Standard || 'Accès zone Standard.',
+          VIP: sb.VIP || 'Accès zone VIP dédiée.',
+          VVIP: sb.VVIP || 'Accès salon VVIP & accueil prioritaire.'
+        };
+      }
+
+      function getRemainingSeats(ev, tier) {
+        const total = Number(ev.seats?.[tier] ?? 0);
+        const booked = state.tickets
+          .filter((t) => t.eventId === ev.id && t.tier === tier)
+          .reduce((sum, t) => sum + (Number(t.qty) || 0), 0);
+        return Math.max(0, total - booked);
+      }
+
+      function getTotalRemainingSeats(ev) {
+        return ['Standard', 'VIP', 'VVIP'].reduce((s, t) => s + getRemainingSeats(ev, t), 0);
+      }
+
       function renderEvents() {
         const grid = document.getElementById('events-grid');
         if (!grid) return;
@@ -1383,18 +1465,23 @@
                     ${formatCountdown(ev.date)}
                   </span>
                 </div>
+                <p class="text-xs text-slate-700 leading-relaxed line-clamp-3">${ev.bio || 'Biographie de l'événement non renseignée.'}</p>
+                <div class="text-[11px] font-semibold text-slate-800">Places restantes au total : <span class="font-mono-num text-[#007a4a]">${getTotalRemainingSeats(ev)}</span></div>
                 <div class="grid grid-cols-3 gap-1.5 text-center text-[11px]">
                   <div class="rounded-lg bg-slate-50 border border-slate-200 p-1.5">
-                    <div class="text-slate-500">Standard</div>
+                    <div class="text-slate-500">Standard (${getRemainingSeats(ev, 'Standard')})</div>
                     <div class="font-mono-num font-bold">${fmtMoney(std, state.currency)}</div>
+                    <div class="text-[10px] text-slate-500 line-clamp-2 mt-0.5">${getSeatBios(ev).Standard}</div>
                   </div>
                   <div class="rounded-lg bg-emerald-50 border border-emerald-200 p-1.5">
-                    <div class="text-[#007a4a]">VIP</div>
+                    <div class="text-[#007a4a]">VIP (${getRemainingSeats(ev, 'VIP')})</div>
                     <div class="font-mono-num font-bold">${fmtMoney(vip, state.currency)}</div>
+                    <div class="text-[10px] text-slate-600 line-clamp-2 mt-0.5">${getSeatBios(ev).VIP}</div>
                   </div>
                   <div class="rounded-lg bg-blue-50 border border-blue-200 p-1.5">
-                    <div class="text-[#3A75C4]">VVIP</div>
+                    <div class="text-[#3A75C4]">VVIP (${getRemainingSeats(ev, 'VVIP')})</div>
                     <div class="font-mono-num font-bold">${fmtMoney(vvip, state.currency)}</div>
+                    <div class="text-[10px] text-slate-600 line-clamp-2 mt-0.5">${getSeatBios(ev).VVIP}</div>
                   </div>
                 </div>
                 <div class="flex gap-2">
@@ -1582,13 +1669,15 @@
         const tier = document.querySelector('input[name="tier"]:checked')?.value || 'Standard';
         const qty = Math.max(1, Math.min(20, parseInt(document.getElementById('buyer-qty')?.value || '1', 10)));
 
+        const seatBios = ev ? getSeatBios(ev) : null;
         ['Standard', 'VIP', 'VVIP'].forEach((t) => {
           const el = document.getElementById(`price-${t}`);
           if (!el) return;
           if (!ev) {
             el.textContent = '—';
           } else {
-            el.textContent = fmtMoney(convertCurrency(ev.prices[t], ev.currency, state.currency), state.currency);
+            const rem = getRemainingSeats(ev, t);
+            el.innerHTML = `${fmtMoney(convertCurrency(ev.prices[t], ev.currency, state.currency), state.currency)}<div class="text-[10px] text-slate-500 mt-0.5">${rem} places</div><div class="text-[10px] text-slate-500 line-clamp-2">${seatBios[t]}</div>`;
           }
         });
 
@@ -1602,8 +1691,10 @@
         const total = unit * qty;
         const commission = total * COMMISSION_RATE;
         const orgShare = total - commission;
+        const remTier = getRemainingSeats(ev, tier);
         summary.innerHTML = `
-          <div class="flex justify-between font-bold text-slate-900"><span>Total (${qty} × ${tier})</span><span class="font-mono-num">${fmtMoney(total, state.currency)}</span></div>
+          <div class="text-slate-700 mb-1">${ev.bio || ''}</div>
+          <div class="flex justify-between font-bold text-slate-900"><span>Total (${qty} × ${tier} • ${remTier} dispo)</span><span class="font-mono-num">${fmtMoney(total, state.currency)}</span></div>
           <div class="flex justify-between text-slate-600"><span>Part organisateur (88 %)</span><span class="font-mono-num">${fmtMoney(orgShare, state.currency)}</span></div>
           <div class="flex justify-between text-slate-600"><span>Commission Top Heure (12 %)</span><span class="font-mono-num">${fmtMoney(commission, state.currency)}</span></div>
           ${ev.merchantSplit ? '<div class="text-[#007a4a] font-semibold">Split Marchand actif sur cet événement</div>' : ''}
@@ -2116,6 +2207,14 @@
       }
 
       function bindEvents() {
+        document.getElementById('btn-open-policy')?.addEventListener('click', () => {
+          const m = document.getElementById('policy-modal');
+          if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+        });
+        document.getElementById('btn-close-policy')?.addEventListener('click', () => {
+          const m = document.getElementById('policy-modal');
+          if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+        });
         document.getElementById('btn-splash-next')?.addEventListener('click', () => {
           document.getElementById('splash-screen')?.classList.add('hidden-splash');
           syncSplashAnimationState();
@@ -2248,6 +2347,17 @@
             date: document.getElementById('pub-date').value,
             poster: finalPosterUrl,
             url: document.getElementById('pub-url').value.trim(),
+            bio: document.getElementById('pub-bio').value.trim(),
+            seatBios: {
+              Standard: document.getElementById('pub-bio-std').value.trim(),
+              VIP: document.getElementById('pub-bio-vip').value.trim(),
+              VVIP: document.getElementById('pub-bio-vvip').value.trim()
+            },
+            seats: {
+              Standard: Math.max(0, parseInt(document.getElementById('pub-seats-std').value || '0', 10)),
+              VIP: Math.max(0, parseInt(document.getElementById('pub-seats-vip').value || '0', 10)),
+              VVIP: Math.max(0, parseInt(document.getElementById('pub-seats-vvip').value || '0', 10))
+            },
             prices: {
               Standard: Math.max(0, Number(document.getElementById('pub-price-std').value || 0)),
               VIP: Math.max(0, Number(document.getElementById('pub-price-vip').value || 0)),
@@ -2295,6 +2405,11 @@
 
           const tier = document.querySelector('input[name="tier"]:checked')?.value || 'Standard';
           const qty = Math.max(1, Math.min(20, parseInt(document.getElementById('buyer-qty').value || '1', 10)));
+          const remSeats = getRemainingSeats(ev, tier);
+          if (remSeats <= 0 || qty > remSeats) {
+            showToast(`Places insuffisantes en ${tier} (${remSeats} disponible(s)).`, 'err');
+            return;
+          }
           const unit = convertCurrency(ev.prices[tier], ev.currency, state.currency);
           const totalAmount = unit * qty;
           const code = `TH-TKT-${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;

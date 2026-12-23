@@ -999,6 +999,7 @@
             eventsDirty = true;
             saveState();
             syncBookingSelect();
+            openSharedEventIfPresent();
             if (activeTabName === 'discover') renderEvents();
             if (activeTabName === 'organizer') renderOrganizerDashboard();
             if (ownerAuthenticated && activeTabName === 'owner') renderOwnerPortal();
@@ -1401,6 +1402,10 @@
                     class="flex-1 py-2.5 rounded-xl bg-[#009E60] text-white text-xs font-bold">
                     Réserver un billet
                   </button>
+                  <button type="button" onclick="window.thShareEvent('${ev.id}')"
+                    class="px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs font-bold shrink-0">
+                    Partager
+                  </button>
                   ${canDel
                     ? `<button type="button" onclick="window.thDeleteEvent('${ev.id}', 'manual')"
                         class="px-3.5 py-2.5 rounded-xl bg-red-600 text-white text-xs font-bold shrink-0">
@@ -1412,6 +1417,146 @@
             </article>`;
         }).join('');
         eventsDirty = false;
+      }
+
+            function buildEventShareUrl(eventId) {
+        const base = new URL(window.location.href);
+        base.searchParams.set('event', eventId);
+        base.hash = `event=${encodeURIComponent(eventId)}`;
+        return base.toString();
+      }
+
+      function getSharedEventIdFromUrl() {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          const qId = (params.get('event') || params.get('ev') || '').trim();
+          if (qId) return qId;
+          const h = String(window.location.hash || '').replace(/^#/, '');
+          if (h.startsWith('event=')) {
+            return decodeURIComponent(h.slice('event='.length)).trim() || null;
+          }
+          return null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function copyTextFallback(text) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      window.thShareEvent = async function (eventId) {
+        const ev = state.events.find((e) => e.id === eventId);
+        if (!ev) return;
+        const shareUrl = buildEventShareUrl(ev.id);
+        const title = `${ev.title} — Top Heure`;
+        const text = `Découvre « ${ev.title} » à ${ev.city} sur Top Heure : ${shareUrl}`;
+
+        try {
+          if (navigator.share) {
+            await navigator.share({ title, text, url: shareUrl });
+            showToast("Lien de l'événement partagé.");
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(shareUrl);
+            showToast("Lien de l'événement copié.");
+            return;
+          }
+        } catch (_) {}
+
+        if (copyTextFallback(shareUrl)) {
+          showToast("Lien de l'événement copié.");
+        } else {
+          window.prompt("Copie ce lien pour partager l'événement :", shareUrl);
+        }
+      };
+
+      function renderSharedEventSpotlight(ev) {
+        const grid = document.getElementById('events-grid');
+        if (!grid || !ev) return;
+        let box = document.getElementById('shared-event-spotlight');
+        if (!box) {
+          box = document.createElement('div');
+          box.id = 'shared-event-spotlight';
+          box.className = 'glass-card rounded-2xl border-2 border-[#009E60] bg-emerald-50/70 p-3.5 mb-3 space-y-2.5';
+          grid.parentNode.insertBefore(box, grid);
+        }
+        const std = convertCurrency(ev.prices.Standard, ev.currency, state.currency);
+        const vip = convertCurrency(ev.prices.VIP, ev.currency, state.currency);
+        const vvip = convertCurrency(ev.prices.VVIP, ev.currency, state.currency);
+        const shareUrl = buildEventShareUrl(ev.id);
+        box.innerHTML = `
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="px-2.5 py-0.5 rounded-full bg-[#009E60] text-white micro-label">Événement partagé</span>
+            <button type="button" id="btn-clear-shared-event" class="text-xs font-bold text-slate-700 underline">Voir tous les événements</button>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-3 items-start">
+            <img src="${ev.poster}" alt="${ev.title}" class="w-full sm:w-44 aspect-video object-cover rounded-xl border border-slate-200 bg-slate-900 shrink-0" />
+            <div class="min-w-0 flex-1 space-y-1.5">
+              <h3 class="font-editorial font-bold text-lg text-slate-900">${ev.title}</h3>
+              <div class="text-xs text-slate-600">${ev.city} • ${ev.country} • ${ev.date ? new Date(ev.date).toLocaleString('fr-FR') : ''}</div>
+              <div class="text-[11px] font-mono-num text-slate-700 break-all bg-white rounded-lg border border-slate-200 px-2.5 py-1.5">${shareUrl}</div>
+              <div class="grid grid-cols-3 gap-1.5 text-center text-[11px]">
+                <div class="rounded-lg bg-white border p-1">Standard: <strong class="font-mono-num">${fmtMoney(std, state.currency)}</strong></div>
+                <div class="rounded-lg bg-white border p-1">VIP: <strong class="font-mono-num">${fmtMoney(vip, state.currency)}</strong></div>
+                <div class="rounded-lg bg-white border p-1">VVIP: <strong class="font-mono-num">${fmtMoney(vvip, state.currency)}</strong></div>
+              </div>
+              <div class="flex gap-2 pt-1">
+                <button type="button" onclick="window.thSelectEventForBooking('${ev.id}')" class="flex-1 py-2 rounded-xl bg-[#009E60] text-white text-xs font-bold">Réserver un billet</button>
+                <button type="button" onclick="window.thShareEvent('${ev.id}')" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs font-bold">Copier le lien</button>
+              </div>
+            </div>
+          </div>
+        `;
+        document.getElementById('btn-clear-shared-event')?.addEventListener('click', () => {
+          try {
+            const u = new URL(window.location.href);
+            u.searchParams.delete('event');
+            u.searchParams.delete('ev');
+            u.hash = '';
+            window.history.replaceState({}, '', u.toString());
+          } catch (_) {}
+          box.remove();
+          const search = document.getElementById('search-events');
+          if (search) search.value = '';
+          renderEvents();
+        });
+      }
+
+      let lastOpenedSharedId = '';
+      function openSharedEventIfPresent() {
+        const sharedId = getSharedEventIdFromUrl();
+        if (!sharedId) return;
+        const ev = state.events.find((e) => e.id === sharedId);
+        if (!ev) return;
+        const sel = document.getElementById('booking-event');
+        if (sel) sel.value = ev.id;
+        syncBooking();
+        renderSharedEventSpotlight(ev);
+        if (lastOpenedSharedId !== ev.id) {
+          lastOpenedSharedId = ev.id;
+          switchTab('discover');
+          showToast(`Redirection directe vers « ${ev.title} ».`);
+        }
       }
 
       window.thSelectEventForBooking = function (eventId) {
@@ -2315,6 +2460,8 @@
           }
         });
 
+        window.addEventListener('hashchange', openSharedEventIfPresent);
+        window.addEventListener('popstate', openSharedEventIfPresent);
         window.addEventListener('pagehide', () => {
           stopCamera();
           if (countdownTimer) {
@@ -2338,6 +2485,7 @@
         renderOrganizerDashboard();
         syncCountdownLoop();
         startFirestoreListeners();
+        openSharedEventIfPresent();
         pushVisibleAds(activeTabName);
       }
 

@@ -683,29 +683,6 @@
           <input id="pub-url" type="url" placeholder="Lien de la page (facultatif)"
             class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm" />
 
-          <!-- Event biography & seat biographies -->
-          <div class="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <div class="micro-label text-[#009E60]">Biographie de l'événement & des places</div>
-            <textarea id="pub-bio" rows="3" required placeholder="Biographie / présentation complète de l'événement (programme, artistes, ambiance) *"
-              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"></textarea>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input id="pub-bio-std" type="text" required placeholder="Description place Standard *"
-                class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs" />
-              <input id="pub-bio-vip" type="text" required placeholder="Description place VIP *"
-                class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs" />
-              <input id="pub-bio-vvip" type="text" required placeholder="Description place VVIP *"
-                class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs" />
-            </div>
-            <div class="grid grid-cols-3 gap-2 pt-1">
-              <input id="pub-seats-std" type="number" min="0" required placeholder="Places Standard *"
-                class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono-num" />
-              <input id="pub-seats-vip" type="number" min="0" required placeholder="Places VIP *"
-                class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono-num" />
-              <input id="pub-seats-vvip" type="number" min="0" required placeholder="Places VVIP *"
-                class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono-num" />
-            </div>
-          </div>
-
           <!-- Mandatory 3 Tiers Pricing -->
           <div class="grid grid-cols-3 gap-2">
             <input id="pub-price-std" type="number" min="0" required placeholder="Standard *"
@@ -1465,7 +1442,7 @@
                     ${formatCountdown(ev.date)}
                   </span>
                 </div>
-                <p class="text-xs text-slate-700 leading-relaxed line-clamp-3">${ev.bio || 'Biographie de l'événement non renseignée.'}</p>
+                <p class="text-xs text-slate-700 leading-relaxed line-clamp-3">${ev.bio || 'Biographie de l\'événement non renseignée.'}</p>
                 <div class="text-[11px] font-semibold text-slate-800">Places restantes au total : <span class="font-mono-num text-[#007a4a]">${getTotalRemainingSeats(ev)}</span></div>
                 <div class="grid grid-cols-3 gap-1.5 text-center text-[11px]">
                   <div class="rounded-lg bg-slate-50 border border-slate-200 p-1.5">
@@ -2347,17 +2324,6 @@
             date: document.getElementById('pub-date').value,
             poster: finalPosterUrl,
             url: document.getElementById('pub-url').value.trim(),
-            bio: document.getElementById('pub-bio').value.trim(),
-            seatBios: {
-              Standard: document.getElementById('pub-bio-std').value.trim(),
-              VIP: document.getElementById('pub-bio-vip').value.trim(),
-              VVIP: document.getElementById('pub-bio-vvip').value.trim()
-            },
-            seats: {
-              Standard: Math.max(0, parseInt(document.getElementById('pub-seats-std').value || '0', 10)),
-              VIP: Math.max(0, parseInt(document.getElementById('pub-seats-vip').value || '0', 10)),
-              VVIP: Math.max(0, parseInt(document.getElementById('pub-seats-vvip').value || '0', 10))
-            },
             prices: {
               Standard: Math.max(0, Number(document.getElementById('pub-price-std').value || 0)),
               VIP: Math.max(0, Number(document.getElementById('pub-price-vip').value || 0)),

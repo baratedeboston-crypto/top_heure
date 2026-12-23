@@ -4,10 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#009E60" />
+  <meta name="google-adsense-account" content="ca-pub-1825177645700241" />
   <title>Top Heure — International • Top Top Heure</title>
 
   <!-- Tailwind CSS CDN for rapid mobile-first layout -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1825177645700241" crossorigin="anonymous"></script>
 
   <!-- Editorial & Tabular Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -406,6 +408,19 @@
         </div>
       </div>
 
+      <div class="ad-slot glass-card rounded-2xl border border-slate-200 p-2.5 text-center" data-ad-slot-id="SLOT_DECOUVRIR" data-ad-pushed="0">
+        <div class="flex items-center justify-between px-1 mb-1">
+          <span class="micro-label text-slate-400">Sponsorisé • Découvrir</span>
+          <span class="text-[10px] font-mono-num text-slate-400">AdSense</span>
+        </div>
+        <ins class="adsbygoogle"
+             style="display:block"
+             data-ad-client="ca-pub-1825177645700241"
+             data-ad-slot="SLOT_DECOUVRIR"
+             data-ad-format="auto"
+             data-full-width-responsive="true"></ins>
+      </div>
+
       <!-- Bannière des événements passés (visible uniquement s'il y a des événements finis) -->
       <section id="past-events-banner" class="hidden glass-card rounded-2xl border border-amber-300 bg-amber-50/90 p-3.5 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -470,6 +485,19 @@
           </div>
           <div id="conv-output" class="text-xs font-mono-num font-bold text-[#007a4a]"></div>
         </div>
+
+      <div class="ad-slot glass-card rounded-2xl border border-slate-200 p-2.5 text-center" data-ad-slot-id="SLOT_BILLETTERIE" data-ad-pushed="0">
+        <div class="flex items-center justify-between px-1 mb-1">
+          <span class="micro-label text-slate-400">Sponsorisé • Billetterie</span>
+          <span class="text-[10px] font-mono-num text-slate-400">AdSense</span>
+        </div>
+        <ins class="adsbygoogle"
+             style="display:block"
+             data-ad-client="ca-pub-1825177645700241"
+             data-ad-slot="SLOT_BILLETTERIE"
+             data-ad-format="auto"
+             data-full-width-responsive="true"></ins>
+      </div>
 
         <form id="booking-form" class="space-y-4">
           <!-- Step 1: Event & Buyer Coordinates -->
@@ -565,6 +593,18 @@
             Confirmer et activer mon QR Code
           </button>
         </form>
+      <div class="ad-slot glass-card rounded-2xl border border-slate-200 p-2.5 text-center" data-ad-slot-id="SLOT_PUBLIER" data-ad-pushed="0">
+        <div class="flex items-center justify-between px-1 mb-1">
+          <span class="micro-label text-slate-400">Sponsorisé • Publier</span>
+          <span class="text-[10px] font-mono-num text-slate-400">AdSense</span>
+        </div>
+        <ins class="adsbygoogle"
+             style="display:block"
+             data-ad-client="ca-pub-1825177645700241"
+             data-ad-slot="SLOT_PUBLIER"
+             data-ad-format="auto"
+             data-full-width-responsive="true"></ins>
+      </div>
       </div>
     </section>
 
@@ -582,6 +622,18 @@
       </div>
 
       <div id="tickets-list" class="space-y-3"></div>
+      <div class="ad-slot glass-card rounded-2xl border border-slate-200 p-2.5 text-center" data-ad-slot-id="SLOT_MES_BILLETS" data-ad-pushed="0">
+        <div class="flex items-center justify-between px-1 mb-1">
+          <span class="micro-label text-slate-400">Sponsorisé • Mes billets</span>
+          <span class="text-[10px] font-mono-num text-slate-400">AdSense</span>
+        </div>
+        <ins class="adsbygoogle"
+             style="display:block"
+             data-ad-client="ca-pub-1825177645700241"
+             data-ad-slot="SLOT_MES_BILLETS"
+             data-ad-format="auto"
+             data-full-width-responsive="true"></ins>
+      </div>
     </section>
 
     <!-- TAB 4: PUBLIER -->
@@ -1884,6 +1936,21 @@
         countdownTimer = setInterval(tickVisibleCountdowns, 1000);
       }
 
+      function pushVisibleAds(tabName) {
+        const panel = document.getElementById(`tab-${tabName}`);
+        if (!panel) return;
+        panel.querySelectorAll('.ad-slot[data-ad-pushed="0"] ins.adsbygoogle').forEach((ins) => {
+          const slotWrap = ins.closest('.ad-slot');
+          if (!slotWrap) return;
+          const slotId = slotWrap.getAttribute('data-ad-slot-id') || '';
+          if (!slotId || slotId.startsWith('SLOT_')) return;
+          try {
+            (window.adsbygoogle = window.adsbygoogle || []).push({});
+            slotWrap.setAttribute('data-ad-pushed', '1');
+          } catch (_) {}
+        });
+      }
+
       function switchTab(tabName) {
         activeTabName = tabName;
         document.querySelectorAll('.tab-panel').forEach((sec) => {
@@ -1898,6 +1965,7 @@
         if (tabName === 'tickets' && (ticketsDirty || !lastRenderedTicketsSig)) renderTickets();
         if (tabName === 'organizer') renderOrganizerDashboard();
         if (tabName === 'owner' && ownerAuthenticated) renderOwnerPortal();
+        pushVisibleAds(tabName);
         syncCountdownLoop();
         window.scrollTo({ top: 0, behavior: 'auto' });
       }
@@ -2270,6 +2338,7 @@
         renderOrganizerDashboard();
         syncCountdownLoop();
         startFirestoreListeners();
+        pushVisibleAds(activeTabName);
       }
 
       if (document.readyState === 'loading') {

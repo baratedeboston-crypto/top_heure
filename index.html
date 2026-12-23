@@ -406,6 +406,18 @@
         </div>
       </div>
 
+      <!-- Bannière des événements passés (visible uniquement s'il y a des événements finis) -->
+      <section id="past-events-banner" class="hidden glass-card rounded-2xl border border-amber-300 bg-amber-50/90 p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-slate-950 text-[#FCD116] micro-label">Événements passés</span>
+            <h3 id="past-events-title" class="font-editorial font-bold text-sm text-slate-900">Événements déjà finis</h3>
+          </div>
+          <span id="past-events-count" class="text-[11px] font-mono-num font-bold text-slate-600"></span>
+        </div>
+        <div id="past-events-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      </section>
+
       <!-- Empty by default: no pre-populated demo events -->
       <div id="events-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
     </section>
@@ -875,6 +887,15 @@
         }
       }
 
+      async function cloudDeleteEvent(eventId) {
+        if (!db || !eventId) return;
+        try {
+          await db.collection('events').doc(eventId).delete();
+        } catch (err) {
+          console.warn('Firestore deleteEvent error:', err);
+        }
+      }
+
       async function cloudSaveTicket(ticket) {
         if (!db) return;
         try {
@@ -1164,9 +1185,107 @@
         return diff >= 0 ? `J-${days}d ${hours}:${mins}:${secs}` : `Live +${hours}:${mins}:${secs}`;
       }
 
+      function isEventPast(ev) {
+        if (!ev || !ev.date) return false;
+        const ts = new Date(ev.date).getTime();
+        return Number.isFinite(ts) && ts < Date.now();
+      }
+
+      function canDeleteEvent(ev) {
+        if (!ev) return false;
+        if (ownerAuthenticated) return true;
+        if (activeOrganizerPhone && digits(ev.organizerPhone) === activeOrganizerPhone) return true;
+        return false;
+      }
+
+      window.thDeleteEvent = function (eventId, source = 'manual') {
+        const ev = state.events.find((e) => e.id === eventId);
+        if (!ev) return;
+
+        const isAppAutoCleanup = source === 'app-auto';
+        if (!isAppAutoCleanup && !canDeleteEvent(ev)) {
+          showToast("Action refusée : seul l'organisateur de cet événement ou le propriétaire peut supprimer.", 'err');
+          return;
+        }
+
+        if (!isAppAutoCleanup) {
+          const ok = window.confirm(`Supprimer définitivement l'événement « ${ev.title} » ?`);
+          if (!ok) return;
+        }
+
+        state.events = state.events.filter((e) => e.id !== eventId);
+        eventsDirty = true;
+        saveState();
+        cloudDeleteEvent(eventId);
+        syncBookingSelect();
+        syncBooking();
+        renderEvents();
+        renderOrganizerDashboard();
+        if (ownerAuthenticated) renderOwnerPortal();
+        showToast(isAppAutoCleanup ? `Événement passé « ${ev.title} » retiré automatiquement.` : `Événement « ${ev.title} » supprimé.`);
+      };
+
+      function cleanupExpiredPastEvents() {
+        const now = Date.now();
+        const graceMs = 24 * 60 * 60 * 1000;
+        const expired = state.events.filter((ev) => {
+          const ts = new Date(ev.date).getTime();
+          return Number.isFinite(ts) && (now - ts) >= graceMs;
+        });
+        if (!expired.length) return;
+        expired.forEach((ev) => {
+          state.events = state.events.filter((e) => e.id !== ev.id);
+          cloudDeleteEvent(ev.id);
+        });
+        eventsDirty = true;
+        saveState();
+        syncBookingSelect();
+        syncBooking();
+      }
+
+      function renderPastEventsBanner(filteredEvents) {
+        const banner = document.getElementById('past-events-banner');
+        const listEl = document.getElementById('past-events-list');
+        const countEl = document.getElementById('past-events-count');
+        if (!banner || !listEl || !countEl) return;
+
+        const pastEvents = filteredEvents.filter(isEventPast);
+        if (!pastEvents.length) {
+          banner.classList.add('hidden');
+          listEl.innerHTML = '';
+          return;
+        }
+
+        banner.classList.remove('hidden');
+        countEl.textContent = `${pastEvents.length} terminé${pastEvents.length > 1 ? 's' : ''}`;
+
+        listEl.innerHTML = pastEvents.map((ev) => {
+          const canDel = canDeleteEvent(ev);
+          const dateLabel = ev.date ? new Date(ev.date).toLocaleString('fr-FR') : 'Date passée';
+          return `
+            <div class="rounded-xl border border-amber-300 bg-white p-2.5 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 micro-label">Déjà fini</span>
+                  <span class="text-[11px] font-semibold text-slate-900 truncate">${ev.title}</span>
+                </div>
+                <div class="text-[10px] text-slate-500 truncate">${ev.city} • ${dateLabel}</div>
+              </div>
+              ${canDel
+                ? `<button type="button" onclick="window.thDeleteEvent('${ev.id}', 'manual')"
+                    class="px-2.5 py-1.5 rounded-lg bg-red-600 text-white text-[11px] font-bold shrink-0">
+                    Supprimer
+                  </button>`
+                : ''}
+            </div>`;
+        }).join('');
+      }
+
       function renderEvents() {
         const grid = document.getElementById('events-grid');
         if (!grid) return;
+        cleanupExpiredPastEvents();
+
         const q = (document.getElementById('search-events')?.value || '').trim().toLowerCase();
         const country = document.getElementById('filter-country')?.value || 'ALL';
 
@@ -1176,16 +1295,21 @@
           return matchCountry && matchQ;
         });
 
-        if (!filtered.length) {
+        renderPastEventsBanner(filtered);
+
+        const upcoming = filtered.filter((ev) => !isEventPast(ev));
+
+        if (!upcoming.length) {
           grid.innerHTML = '';
           eventsDirty = false;
           return;
         }
 
-        grid.innerHTML = filtered.map((ev) => {
+        grid.innerHTML = upcoming.map((ev) => {
           const std = convertCurrency(ev.prices.Standard, ev.currency, state.currency);
           const vip = convertCurrency(ev.prices.VIP, ev.currency, state.currency);
           const vvip = convertCurrency(ev.prices.VVIP, ev.currency, state.currency);
+          const canDel = canDeleteEvent(ev);
           return `
             <article class="glass-card perf-card rounded-2xl border border-slate-200 overflow-hidden">
               <div class="relative aspect-video bg-slate-900">
@@ -1220,10 +1344,18 @@
                     <div class="font-mono-num font-bold">${fmtMoney(vvip, state.currency)}</div>
                   </div>
                 </div>
-                <button type="button" onclick="window.thSelectEventForBooking('${ev.id}')"
-                  class="w-full py-2.5 rounded-xl bg-[#009E60] text-white text-xs font-bold">
-                  Réserver un billet
-                </button>
+                <div class="flex gap-2">
+                  <button type="button" onclick="window.thSelectEventForBooking('${ev.id}')"
+                    class="flex-1 py-2.5 rounded-xl bg-[#009E60] text-white text-xs font-bold">
+                    Réserver un billet
+                  </button>
+                  ${canDel
+                    ? `<button type="button" onclick="window.thDeleteEvent('${ev.id}', 'manual')"
+                        class="px-3.5 py-2.5 rounded-xl bg-red-600 text-white text-xs font-bold shrink-0">
+                        Supprimer
+                      </button>`
+                    : ''}
+                </div>
               </div>
             </article>`;
         }).join('');
@@ -1445,7 +1577,21 @@
           <div class="rounded-xl bg-amber-50 border border-amber-200 p-2.5"><div class="micro-label text-slate-700">Volume (88%)</div><div class="font-mono-num font-bold text-sm">${fmtMoney(convertCurrency(grossXaf * 0.88, 'XAF', state.currency), state.currency)}</div></div>
         `;
 
-        document.getElementById('org-orders').innerHTML = myTickets.map((t) => `
+        const myEvents = state.events.filter((e) => digits(e.organizerPhone) === activeOrganizerPhone);
+        const eventsHtml = myEvents.map((ev) => `
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div>
+              <div class="font-bold text-slate-900">${ev.title} ${isEventPast(ev) ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-red-100 text-red-700 micro-label">Déjà fini</span>' : ''}</div>
+              <div class="text-slate-500">${ev.city} • ${ev.date ? new Date(ev.date).toLocaleString('fr-FR') : ''}</div>
+            </div>
+            <button type="button" onclick="window.thDeleteEvent('${ev.id}', 'manual')"
+              class="px-3 py-1.5 rounded-lg bg-red-600 text-white font-bold">
+              Supprimer
+            </button>
+          </div>
+        `).join('');
+
+        const ordersHtml = myTickets.map((t) => `
           <div class="rounded-xl border border-slate-200 bg-white p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div>
               <div class="font-bold text-slate-900">${t.buyer.name} • ${t.buyer.phone} (${t.buyer.city})</div>
@@ -1458,6 +1604,10 @@
             </div>
           </div>
         `).join('');
+
+        document.getElementById('org-orders').innerHTML =
+          (eventsHtml ? `<div class="space-y-2"><div class="micro-label text-slate-500">Mes événements</div>${eventsHtml}</div>` : '') +
+          (ordersHtml ? `<div class="space-y-2 pt-2"><div class="micro-label text-slate-500">Commandes</div>${ordersHtml}</div>` : '');
       }
 
       window.thValidateTicket = function (code) {
@@ -1491,13 +1641,31 @@
           <div class="rounded-xl bg-amber-50 border border-amber-200 p-2.5"><div class="micro-label text-slate-700">Promos 065724456</div><div class="font-mono-num font-bold text-base">${promoCount}</div></div>
         `;
 
-        document.getElementById('owner-logs').innerHTML = state.tickets.map((t) => `
+        const ownerEventsHtml = state.events.map((ev) => `
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+            <div class="min-w-0">
+              <span class="font-bold text-slate-900">${ev.title}</span>
+              <span class="text-slate-500"> • ${ev.city} • ${maskPhone(ev.organizerPhone)}</span>
+              ${isEventPast(ev) ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-red-100 text-red-700 micro-label">Déjà fini</span>' : ''}
+            </div>
+            <button type="button" onclick="window.thDeleteEvent('${ev.id}', 'manual')"
+              class="px-2.5 py-1 rounded-lg bg-red-600 text-white font-bold">
+              Supprimer
+            </button>
+          </div>
+        `).join('');
+
+        const ownerTicketsHtml = state.tickets.map((t) => `
           <div class="rounded-xl border border-slate-200 p-2.5 text-xs flex justify-between gap-2">
             <span class="font-mono-num">${t.code}</span>
             <span>${t.eventTitle} • ${t.tier} × ${t.qty}</span>
             <span class="font-mono-num font-bold">${fmtMoney(t.totalAmount, t.currency)}</span>
           </div>
         `).join('');
+
+        document.getElementById('owner-logs').innerHTML =
+          (ownerEventsHtml ? `<div class="space-y-1.5"><div class="micro-label text-slate-500">Événements (contrôle propriétaire)</div>${ownerEventsHtml}</div>` : '') +
+          (ownerTicketsHtml ? `<div class="space-y-1.5 pt-2"><div class="micro-label text-slate-500">Billets</div>${ownerTicketsHtml}</div>` : '');
       }
 
       function playDoorBeep(ok) {
